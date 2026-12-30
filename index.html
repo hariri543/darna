@@ -1311,6 +1311,17 @@
       const btn = document.getElementById('submit-ad-btn');
       btn.disabled = true; btn.textContent = 'جاري الإرسال...';
 
+      // قراءة خيار المالك: هل النشر الفوري مفعّل؟
+      let adStatus = 'pending';
+      try {
+        const { data: autoPub } = await db
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'auto_publish')
+          .single();
+        if (autoPub && autoPub.value === true) adStatus = 'active';
+      } catch {}
+
       const cat = document.getElementById('prop-category').value;
       const type = document.getElementById('prop-type').value;
       const cond = document.getElementById('prop-condition').value;
@@ -1338,7 +1349,7 @@
         description: document.getElementById('prop-description').value.trim() || null,
         lat: selectedLat,
         lng: selectedLng,
-        status: 'pending',
+        status: adStatus,
         source: 'web_form'
       };
 
@@ -1350,7 +1361,13 @@
         return;
       }
 
-      alert('✅ تم استلام إعلانك بنجاح! سيظهر على الخريطة فور مراجعته والموافقة عليه من الإدارة.');
+      if (adStatus === 'active') {
+        alert('✅ تم نشر إعلانك مباشرة على الخريطة!');
+        await loadFromSupabase();
+      } else {
+        alert('✅ تم استلام إعلانك بنجاح! سيظهر على الخريطة فور مراجعته والموافقة عليه من الإدارة.');
+      }
+
       document.getElementById('property-form').reset();
       document.getElementById('price-calc-preview').style.display = 'none';
       toggleAddForm();
