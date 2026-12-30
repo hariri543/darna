@@ -406,6 +406,20 @@
 
     #map { flex: 1; height: 100%; z-index: 1; background: #e0f2fe; }
 
+    /* تنسيق أداة تبديل طبقات الخريطة بالعربية */
+    .leaflet-control-layers {
+      font-family: 'Tajawal', sans-serif !important;
+      border-radius: 10px !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2) !important;
+      border: 1px solid #cbd5e1 !important;
+      padding: 6px 10px !important;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: right;
+      direction: rtl;
+    }
+
     .form-panel {
       display: none;
       position: absolute;
@@ -880,13 +894,40 @@
     let markersCluster = null;
 
     if (typeof L !== 'undefined') {
-      map = L.map('map').setView(initialCenter, 12);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      // طبقات الخريطة المجانية (بدون API Key)
+      const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+      });
+
+      const streetsLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
-      }).addTo(map);
+      });
+
+      const topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
+        maxZoom: 17
+      });
+
+      // تفعيل الأقمار الصناعية كخيار افتراضي
+      map = L.map('map', {
+        center: initialCenter,
+        zoom: 12,
+        layers: [satelliteLayer]
+      });
+
+      // زر تبديل الخريطة في الزاوية العلوية
+      const baseMaps = {
+        '🛰️ قمر صناعي (Satellite)': satelliteLayer,
+        '🗺️ خريطة الشوارع': streetsLayer,
+        '⛰️ تضاريس': topoLayer
+      };
+      L.control.layers(baseMaps, null, { position: 'topleft' }).addTo(map);
+
       markersCluster = L.markerClusterGroup ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50 }) : L.layerGroup();
       map.addLayer(markersCluster);
+
       map.on('click', (e) => {
         if (isAddingMode && draftMarker) {
           draftMarker.setLatLng(e.latlng);
