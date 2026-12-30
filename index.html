@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>darna - دارنا | خريطة العقارات والأراضي</title>
+
+  <!-- خط عربي حديث -->
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+
+  <!-- Leaflet MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css" />
+
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Tajawal', sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: #f0f9ff;
+      color: #0f172a;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%);
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 1000;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .free-badge {
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .archive-toggle-btn {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 6px 13px;
+      border-radius: 22px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: 0.2s;
+    }
+
+    .archive-toggle-btn.active {
+      background: #fff;
+      color: #0d9488;
+      border-color: #fff;
+    }
+
+    .sub-status-btn {
+      background: #fbbf24;
+      color: #451a03;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 22px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .sub-status-btn.subscribed {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .add-btn {
+      background: #fff;
+      color: #0284c7;
+      border: none;
+      padding: 6px 15px;
+      border-radius: 22px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .unified-filter-bar {
+      background: #ffffff;
+      border-bottom: 1px solid #e0f2fe;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      z-index: 999;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .filter-start-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #d97706;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      animation: filterBlink 1.1s infinite ease-in-out;
+    }
+
+    .filter-start-hint.hidden { display: none; }
+
+    @keyframes filterBlink {
+      0%, 100% { opacity: 1; transform: translateX(0); box-shadow: 0 0 8px rgba(245, 158, 11, 0.45); }
+      50% { opacity: 0.45; transform: translateX(-4px); box-shadow: none; }
+    }
+
+    .pulse-border {
+      border-color: #f59e0b !important;
+      background: #fffbeb !important;
+      color: #92400e !important;
+      font-weight: 700 !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+    }
+
+    .adv-select {
+      background: #f8fafc;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      outline: none;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .reset-filters-btn {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px dashed #94a3b8;
+      padding: 5px 11px;
+      border-radius: 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sidebar {
+      width: 560px;
+      max-width: 52vw;
+      background: #f8fafc;
+      border-left: 1px solid #e0f2fe;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 500;
+    }
+
+    .sidebar-header {
+      padding: 8px 14px;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 800;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sidebar-header #prop-count {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 0.76rem;
+    }
+
+    .avg-meter-box {
+      background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 100%);
+      border-bottom: 1px solid #bae6fd;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .avg-meter-label { font-size: 0.78rem; color: #0f766e; font-weight: 700; }
+    .avg-meter-value { font-size: 0.96rem; color: #0284c7; font-weight: 800; }
+
+    .property-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .property-card {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px;
+      cursor: pointer;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      transition: 0.18s;
+    }
+
+    .property-card:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .property-card.archived { background: #f8fafc; border-style: dashed; opacity: 0.88; }
+
+    .card-thumb-wrap {
+      position: relative;
+      width: 118px;
+      min-width: 118px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f1f5f9 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e2e8f0;
+    }
+
+    .card-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .card-thumb-placeholder { font-size: 1.9rem; color: #64748b; user-select: none; }
+
+    .thumb-count-badge {
+      position: absolute;
+      bottom: 5px;
+      right: 5px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+
+    .card-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .badges-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+    .badge { padding: 2px 6px; border-radius: 8px; font-size: 0.64rem; font-weight: 700; color: #fff; white-space: nowrap; }
+    .badge.sale { background: #0ea5e9; }
+    .badge.rent { background: #f97316; }
+    .badge.cat-property { background: #6366f1; }
+    .badge.cat-land { background: #10b981; }
+    .badge.gov { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .badge.subcat { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge.adv-owner { background: #059669; }
+    .badge.adv-broker { background: #7c3aed; }
+    .badge.tabu-green { background: #16a34a; }
+    .badge.tabu-other { background: #d97706; }
+    .badge.legal-ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .badge.legal-warn { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .badge.expiry { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge.archived-tag { background: #64748b; }
+
+    .card-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .property-card h3 { font-size: 0.89rem; font-weight: 800; color: #0f172a; margin: 0; }
+    .card-price-block { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+    .property-price { font-size: 0.96rem; font-weight: 800; color: #0d9488; white-space: nowrap; }
+    .price-per-sqm { font-size: 0.69rem; color: #0284c7; font-weight: 700; }
+
+    .legal-summary-box {
+      background: #f0f9ff;
+      border: 1px solid #e0f2fe;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.71rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .warning-banner {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+
+    .property-desc {
+      font-size: 0.72rem;
+      color: #334155;
+      background: #f8fafc;
+      border-right: 3px solid #38bdf8;
+      padding: 4px 7px;
+      border-radius: 5px;
+      line-height: 1.4;
+    }
+
+    .card-bottom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .property-meta {
+      font-size: 0.72rem;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .locked-contact-msg {
+      display: inline-block;
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .card-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+    .photos-btn { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 4px 9px; border-radius: 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+    .unlock-btn { background: #fbbf24; color: #451a03; border: none; padding: 4px 9px; border-radius: 7px; font-size: 0.7rem; font-weight: 800; cursor: pointer; }
+    .empty-state { text-align: center; color: #64748b; padding: 36px 15px; font-weight: 700; }
+
+    #map { flex: 1; height: 100%; z-index: 1; background: #e0f2fe; }
+
+    .form-panel {
+      display: none;
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 390px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 35px rgba(14, 165, 233, 0.2);
+      z-index: 1000;
+      overflow: hidden;
+      border: 1px solid #bae6fd;
+    }
+    .form-panel.open { display: block; }
+    .form-header { background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%); color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.9rem; }
+    .close-btn { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+    .form-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; max-height: calc(100vh - 175px); overflow-y: auto; }
+    .section-divider { font-size: 0.78rem; font-weight: 800; color: #0369a1; background: #e0f2fe; padding: 5px 10px; border-radius: 8px; }
+    .hint-box { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; }
+    .form-row { display: flex; gap: 8px; }
+    .form-group { flex: 1; }
+    .form-group label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.82rem; background: #f8fafc; }
+    .calc-preview-box { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 6px 9px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; line-height: 1.5; }
+    .coords-display { font-size: 0.76rem; background: #f0f9ff; border: 1px solid #e0f2fe; padding: 5px 10px; border-radius: 8px; color: #0369a1; direction: ltr; text-align: center; font-weight: 700; }
+    .submit-btn { background: linear-gradient(135deg, #10b981 0%, #0d9488 100%); color: #fff; border: none; padding: 11px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .price-marker {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 20px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.76rem;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+      border: 2px solid #fff;
+      transform: translate(-50%, -100%);
+      transition: transform 0.15s;
+    }
+    .price-marker:hover { transform: translate(-50%, -110%) scale(1.08); }
+    .price-marker.sale { background: #0ea5e9; }
+    .price-marker.rent { background: #f97316; }
+    .price-marker.land { background: #10b981; }
+    .price-marker.archived { background: #64748b; opacity: 0.8; border-style: dashed; }
+
+    .leaflet-popup-content {
+      font-family: 'Tajawal', sans-serif !important;
+      text-align: right;
+      min-width: 265px;
+      max-width: 310px;
+    }
+    .popup-title { font-size: 0.96rem; font-weight: 700; margin: 4px 0; color: #0f172a; }
+    .popup-price { font-size: 1.08rem; font-weight: 800; color: #0d9488; margin-bottom: 2px; }
+    .popup-details { font-size: 0.8rem; color: #475569; margin-bottom: 8px; line-height: 1.55; }
+    .popup-actions { display: flex; flex-direction: column; gap: 6px; }
+    .popup-btn-photos { display: block; width: 100%; text-align: center; background: #0ea5e9; color: #fff; border: none; padding: 7px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+    .popup-btn-unlock { display: block; width: 100%; text-align: center; background: #fbbf24; color: #451a03; border: none; padding: 7px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
+    .popup-link { display: block; width: 100%; text-align: center; background: #0d9488; color: #fff !important; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 3000; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+    .modal-overlay.open { display: flex; }
+    .gallery-content, .sub-modal-content { background: #fff; border-radius: 16px; max-width: 480px; width: 100%; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+    .gallery-content { max-width: 820px; }
+    .gallery-header, .sub-modal-header { padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; color: #fff; background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%); font-weight: 700; }
+    .gallery-stage { position: relative; background: #f1f5f9; display: flex; align-items: center; justify-content: center; height: 58vh; max-height: 500px; }
+    .gallery-stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .gallery-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.92); color: #0284c7; border: 1px solid #bae6fd; width: 42px; height: 42px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .gallery-prev { right: 14px; }
+    .gallery-next { left: 14px; }
+    .gallery-footer { padding: 10px 16px; text-align: center; color: #334155; font-size: 0.85rem; font-weight: 700; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+
+    .sub-modal-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .plan-card { border: 2px solid #e2e8f0; border-radius: 12px; padding: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .plan-card.selected { border-color: #0ea5e9; background: #f0f9ff; }
+    .pay-btn { background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%); color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .cancel-sub-btn { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 9px; border-radius: 8px; cursor: pointer; }
+
+    @media (max-width: 900px) {
+      .sidebar { width: 100%; max-width: 100%; display: none; }
+      .form-panel { width: calc(100% - 24px); left: 12px; right: 12px; }
+      .gallery-stage { height: 45vh; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏠 darna - دارنا <span class="free-badge" id="free-badge">مجاني بالكامل حالياً</span></h1>
+    <div class="header-actions">
+      <button class="archive-toggle-btn" id="archive-toggle-btn" onclick="toggleArchive()">📜 الأسعار السابقة</button>
+      <button class="sub-status-btn" id="sub-status-btn" onclick="openSubscriptionModal()" style="display:none;">🔒 اشترك ($3/شهر)</button>
+      <button class="add-btn" onclick="toggleAddForm()">+ أضف إعلاناً</button>
+    </div>
+  </header>
+
+  <div class="unified-filter-bar">
+    <span class="filter-start-hint" id="filter-start-hint">ابدأ من هنا ⬅</span>
+    <select class="adv-select pulse-border" id="filter-governorate" onchange="onGovernorateFilterChange()">
+      <option value="all">المحافظة: الكل</option>
+      <option value="damascus">دمشق</option>
+      <option value="rif_dimashq">ريف دمشق</option>
+      <option value="aleppo">حلب</option>
+      <option value="homs">حمص</option>
+      <option value="hama">حماة</option>
+      <option value="latakia">اللاذقية</option>
+      <option value="tartus">طرطوس</option>
+      <option value="idlib">إدلب</option>
+      <option value="daraa">درعا</option>
+      <option value="suwayda">السويداء</option>
+      <option value="quneitra">القنيطرة</option>
+      <option value="raqqa">الرقة</option>
+      <option value="deir_ez_zor">دير الزور</option>
+      <option value="hasakah">الحسكة</option>
+    </select>
+    <select class="adv-select" id="filter-advertiser" onchange="hideStartHint(); renderProperties();">
+      <option value="all">المُعلِن: الكل</option>
+      <option value="owner">👤 من المالك مباشرة</option>
+      <option value="broker">🏢 وسيط عقاري</option>
+    </select>
+    <select class="adv-select" id="filter-category" onchange="onCategoryFilterChange()">
+      <option value="all">النوع: الكل</option>
+      <option value="property">🏠 عقارات</option>
+      <option value="land">🌳 أراضٍ</option>
+    </select>
+    <select class="adv-select" id="filter-type" onchange="syncSmartFilters(); renderProperties();">
+      <option value="all">العرض: الكل</option>
+      <option value="sale">للبيع</option>
+      <option value="rent">للإيجار</option>
+    </select>
+    <select class="adv-select" id="filter-subcategory" onchange="renderProperties()">
+      <option value="all">التصنيف الفرعي: الكل</option>
+    </select>
+    <select class="adv-select" id="filter-ownership" onchange="renderProperties()">
+      <option value="all">الملكية: الكل</option>
+      <option value="green_tabo">طابو أخضر (2400 سهم)</option>
+      <option value="shares">أسهم / طابو مشاع</option>
+      <option value="amiri">طابو أميري</option>
+      <option value="court_ruling">حكم محكمة قطعي</option>
+      <option value="temp_registry">سجل مؤقت / جمعية</option>
+      <option value="notary">وكالة كاتب عدل</option>
+      <option value="customary">عقد عرفي / وضع يد</option>
+    </select>
+    <select class="adv-select" id="filter-parceled" onchange="renderProperties()">
+      <option value="all">الإفراز: الكل</option>
+      <option value="parceled">مفروز (مستقل)</option>
+      <option value="unparceled">غير مفروز (شيوع)</option>
+    </select>
+    <select class="adv-select" id="filter-legal" onchange="renderProperties()">
+      <option value="all">الوضع القانوني: الكل</option>
+      <option value="clean">سليم (بلا قضايا/قيود)</option>
+      <option value="dispute">عليه قضايا / إشارة دعوى</option>
+      <option value="mortgage">عليه رهن / حجز</option>
+      <option value="violation">مخالفة بناء</option>
+    </select>
+    <select class="adv-select" id="filter-condition" onchange="syncSmartFilters(); renderProperties();">
+      <option value="all">الإكساء: الكل</option>
+      <option value="shell">على العظم</option>
+      <option value="half">نصف إكساء</option>
+      <option value="good">إكساء جيد</option>
+      <option value="deluxe">سوبر ديلوكس</option>
+      <option value="needs_reno">يحتاج ترميم</option>
+    </select>
+    <select class="adv-select" id="filter-furnished" onchange="renderProperties()">
+      <option value="all">الأثاث: الكل</option>
+      <option value="furnished">مفروش بالكامل</option>
+      <option value="semi_furnished">نصف مفروش</option>
+      <option value="unfurnished">غير مفروش</option>
+    </select>
+    <button class="reset-filters-btn" onclick="resetAllFilters()">↺ إعادة ضبط</button>
+  </div>
+
+  <div class="main-container">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>النتائج المطابقة</span>
+        <span id="prop-count">جاري التحميل...</span>
+      </div>
+      <div class="avg-meter-box">
+        <div class="avg-meter-label">📊 متوسط سعر المتر (للمعروض)</div>
+        <div class="avg-meter-value" id="avg-meter-value">—</div>
+      </div>
+      <div class="property-list" id="property-list">
+        <div class="empty-state">⏳ جاري جلب الإعلانات من قاعدة البيانات...</div>
+      </div>
+    </aside>
+
+    <div id="map"></div>
+
+    <div class="form-panel" id="add-form-panel">
+      <div class="form-header">
+        <span>إضافة إعلان جديد (يدخل للمراجعة أولاً)</span>
+        <button class="close-btn" onclick="toggleAddForm()">×</button>
+      </div>
+      <form class="form-body" id="property-form" onsubmit="addProperty(event)">
+        <div class="hint-box">📍 <b>اختياري:</b> اسحب الدبوس الأحمر أو انقر على الخريطة لتحديد الموقع.</div>
+        <div class="coords-display" id="coords-display">Lat: 33.5138 | Lng: 36.2765</div>
+        <div class="section-divider">1. المعلومات الأساسية</div>
+        <div class="form-group"><label>عنوان الإعلان *</label><input type="text" id="prop-title" placeholder="مثال: أرض للبيع أو شقة في المزة" required /></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>المحافظة</label>
+            <select id="prop-governorate">
+              <option value="">غير محدد</option>
+              <option value="damascus">دمشق</option>
+              <option value="rif_dimashq">ريف دمشق</option>
+              <option value="aleppo">حلب</option>
+              <option value="homs">حمص</option>
+              <option value="hama">حماة</option>
+              <option value="latakia">اللاذقية</option>
+              <option value="tartus">طرطوس</option>
+              <option value="idlib">إدلب</option>
+              <option value="daraa">درعا</option>
+              <option value="suwayda">السويداء</option>
+              <option value="quneitra">القنيطرة</option>
+              <option value="raqqa">الرقة</option>
+              <option value="deir_ez_zor">دير الزور</option>
+              <option value="hasakah">الحسكة</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>صفة المُعلِن</label>
+            <select id="prop-advertiser">
+              <option value="">غير مذكور</option>
+              <option value="owner">👤 من المالك مباشرة</option>
+              <option value="broker">🏢 وسيط عقاري</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>التصنيف الرئيسي</label>
+            <select id="prop-category" onchange="updateFormFields(); updatePricePreview();">
+              <option value="property">🏠 عقار مبني</option>
+              <option value="land">🌳 أرض</option>
+            </select>
+          </div>
+          <div class="form-group"><label>التصنيف الفرعي</label><select id="prop-subcategory"></select></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>نوع العرض</label>
+            <select id="prop-type" onchange="updateFormFields(); updatePricePreview();">
+              <option value="sale">للبيع</option>
+              <option value="rent">للإيجار</option>
+            </select>
+          </div>
+          <div class="form-group"><label>المساحة (م²)</label><input type="number" id="prop-area" placeholder="اختياري" oninput="updatePricePreview()" /></div>
+        </div>
+
+        <div class="section-divider">2. السعر (حسب المتوفر: كامل / م² / دونم / قصبة)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>طريقة إدخال السعر</label>
+            <select id="prop-price-unit" onchange="updatePricePreview()">
+              <option value="total">السعر لكامل العقار ($)</option>
+              <option value="sqm">السعر للمتر المربع (م²)</option>
+              <option value="dunum">السعر للدونم (1000 م²)</option>
+              <option value="qasaba">السعر للقصبة (25 م²)</option>
+            </select>
+          </div>
+          <div class="form-group"><label>قيمة السعر ($)</label><input type="number" id="prop-price" placeholder="اختياري" oninput="updatePricePreview()" /></div>
+        </div>
+        <div class="calc-preview-box" id="price-calc-preview" style="display:none;"></div>
+
+        <div class="form-group"><label>رقم التواصل (اختياري)</label><input type="text" id="prop-phone" placeholder="+963 9XX XXX XXX" /></div>
+
+        <div class="section-divider">3. الوضع القانوني والملكية (اختياري)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>نوع الملكية</label>
+            <select id="prop-ownership">
+              <option value="">غير مذكور</option>
+              <option value="green_tabo">طابو أخضر</option>
+              <option value="shares">أسهم / مشاع</option>
+              <option value="amiri">طابو أميري</option>
+              <option value="court_ruling">حكم محكمة</option>
+              <option value="temp_registry">سجل مؤقت</option>
+              <option value="notary">وكالة كاتب عدل</option>
+              <option value="customary">عقد عرفي</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الإفراز</label>
+            <select id="prop-parceled">
+              <option value="">غير مذكور</option>
+              <option value="parceled">مفروز</option>
+              <option value="unparceled">غير مفروز</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>الوضع القانوني</label>
+          <select id="prop-legal">
+            <option value="">غير مذكور</option>
+            <option value="clean">سليم</option>
+            <option value="dispute">عليه قضايا</option>
+            <option value="mortgage">رهن / حجز</option>
+            <option value="violation">مخالفة بناء</option>
+          </select>
+        </div>
+        <div id="property-specific-fields">
+          <div class="section-divider">4. مواصفات العقار (اختياري)</div>
+          <div class="form-row" style="margin-top:6px;">
+            <div class="form-group">
+              <label>الإكساء</label>
+              <select id="prop-condition" onchange="updateFormFields()">
+                <option value="">غير مذكور</option>
+                <option value="deluxe">سوبر ديلوكس</option>
+                <option value="good">إكساء جيد</option>
+                <option value="half">نصف إكساء</option>
+                <option value="shell">على العظم</option>
+                <option value="needs_reno">يحتاج ترميم</option>
+              </select>
+            </div>
+            <div class="form-group" id="furnished-group">
+              <label>الأثاث</label>
+              <select id="prop-furnished">
+                <option value="">غير مذكور</option>
+                <option value="unfurnished">غير مفروش</option>
+                <option value="semi_furnished">نصف مفروش</option>
+                <option value="furnished">مفروش بالكامل</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="section-divider">5. الوصف</div>
+        <div class="form-group"><label>وصف إضافي</label><textarea id="prop-description" rows="2"></textarea></div>
+        <button type="submit" class="submit-btn" id="submit-ad-btn">إرسال الإعلان للمراجعة</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- عارض الصور -->
+  <div class="modal-overlay" id="gallery-modal" onclick="closeModalOnBackdrop(event, 'gallery-modal')">
+    <div class="gallery-content">
+      <div class="gallery-header">
+        <span id="gallery-title">صور العقار</span>
+        <button class="close-btn" onclick="closeModal('gallery-modal')">×</button>
+      </div>
+      <div class="gallery-stage">
+        <button class="gallery-nav gallery-prev" id="gallery-prev" onclick="changeSlide(-1)">❯</button>
+        <img id="gallery-img" src="" alt="صورة العقار" />
+        <button class="gallery-nav gallery-next" id="gallery-next" onclick="changeSlide(1)">❮</button>
+      </div>
+      <div class="gallery-footer" id="gallery-counter">1 / 1</div>
+    </div>
+  </div>
+
+  <!-- نافذة الاشتراك -->
+  <div class="modal-overlay" id="subscription-modal" onclick="closeModalOnBackdrop(event, 'subscription-modal')">
+    <div class="sub-modal-content">
+      <div class="sub-modal-header"><h2>🔓 الاشتراك</h2><button class="close-btn" onclick="closeModal('subscription-modal')">×</button></div>
+      <div class="sub-modal-body">
+        <div class="plan-card selected" onclick="selectPlan(this, 'monthly')"><div><b>شهر واحد</b></div><div>$3</div></div>
+        <div class="plan-card" onclick="selectPlan(this, '6months')"><div><b>6 أشهر</b></div><div>$15</div></div>
+        <button class="pay-btn" id="activate-sub-btn" onclick="activateSubscription()">تفعيل الاشتراك الآن</button>
+        <button class="cancel-sub-btn" id="cancel-sub-btn" style="display:none;" onclick="cancelSubscription()">إلغاء الاشتراك التجريبي</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+
+  <script>
+    // إعدادات الاتصال بـ Supabase
+    const SUPABASE_URL = 'https://vauhwcjbfnuclqrtkrub.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_is4jlZixOiqe93GQlYSwdA_FA_jT2oB';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let IS_PAID_MODE = false;
+    const EXPIRY_DAYS = 30;
+    const EXPIRY_MS = EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+    const SUB_KEY = 'real_estate_osm_subscribed';
+
+    const GOVERNORATES = {
+      damascus:     { label: 'دمشق',      lat: 33.5138, lng: 36.2765, zoom: 12 },
+      rif_dimashq:  { label: 'ريف دمشق',  lat: 33.5167, lng: 36.4500, zoom: 10 },
+      aleppo:       { label: 'حلب',       lat: 36.2021, lng: 37.1343, zoom: 12 },
+      homs:         { label: 'حمص',       lat: 34.7324, lng: 36.7137, zoom: 12 },
+      hama:         { label: 'حماة',      lat: 35.1318, lng: 36.7578, zoom: 12 },
+      latakia:      { label: 'اللاذقية',  lat: 35.5317, lng: 35.7918, zoom: 12 },
+      tartus:       { label: 'طرطوس',     lat: 34.8890, lng: 35.8866, zoom: 12 },
+      idlib:        { label: 'إدلب',      lat: 35.9306, lng: 36.6339, zoom: 12 },
+      daraa:        { label: 'درعا',      lat: 32.6189, lng: 36.1021, zoom: 12 },
+      suwayda:      { label: 'السويداء',  lat: 32.7089, lng: 36.5695, zoom: 12 },
+      quneitra:     { label: 'القنيطرة',  lat: 33.1259, lng: 35.8246, zoom: 12 },
+      raqqa:        { label: 'الرقة',     lat: 35.9500, lng: 39.0167, zoom: 12 },
+      deir_ez_zor:  { label: 'دير الزور', lat: 35.3359, lng: 40.1408, zoom: 12 },
+      hasakah:      { label: 'الحسكة',    lat: 36.5000, lng: 40.7500, zoom: 12 }
+    };
+
+    const SUB_CATEGORIES = {
+      property: [{ key: 'residential', label: 'سكني' }, { key: 'commercial', label: 'تجاري' }, { key: 'industrial', label: 'صناعي / مخزن' }],
+      land: [{ key: 'inside_zoning', label: 'داخل التنظيم' }, { key: 'outside_zoning', label: 'خارج التنظيم' }]
+    };
+
+    const LABELS = {
+      advertiser: { owner: '👤 من المالك مباشرة', broker: '🏢 وسيط عقاري' },
+      ownership: { green_tabo: 'طابو أخضر', shares: 'أسهم / مشاع', amiri: 'طابو أميري', court_ruling: 'حكم محكمة', temp_registry: 'سجل مؤقت', notary: 'وكالة كاتب عدل', customary: 'عقد عرفي' },
+      parceled: { parceled: 'مفروز', unparceled: 'غير مفروز' },
+      legal: { clean: 'سليم (بلا قضايا)', dispute: 'عليه قضايا / إشارة', mortgage: 'رهن / حجز', violation: 'مخالفة بناء' },
+      condition: { deluxe: 'سوبر ديلوكس', good: 'إكساء جيد', half: 'نصف إكساء', shell: 'على العظم', needs_reno: 'يحتاج ترميم' },
+      furnished: { furnished: 'مفروش بالكامل', semi_furnished: 'نصف مفروش', unfurnished: 'غير مفروش' }
+    };
+
+    function getSubCategoryLabel(cat, subKey) {
+      const found = (SUB_CATEGORIES[cat] || []).find(i => i.key === subKey);
+      return found ? found.label : '';
+    }
+
+    function formatPricingBreakdown(prop) {
+      const area = Number(prop.area) || 0;
+      let total = Number(prop.price) || 0;
+      const unitPrice = Number(prop.unit_price) || 0;
+      const unit = prop.price_unit || 'total';
+
+      if (total <= 0 && unitPrice > 0 && area > 0) {
+        if (unit === 'sqm') total = unitPrice * area;
+        else if (unit === 'dunum') total = unitPrice * (area / 1000);
+        else if (unit === 'qasaba') total = unitPrice * (area / 25);
+      }
+
+      if (total <= 0) {
+        if (unitPrice > 0) {
+          const uLabel = unit === 'sqm' ? 'م²' : (unit === 'dunum' ? 'دونم' : 'قصبة');
+          return {
+            total: 0,
+            perSqm: unit === 'sqm' ? unitPrice : 0,
+            totalText: `$${Math.round(unitPrice).toLocaleString()} / ${uLabel}`,
+            unitsText: 'السعر الإجمالي غير محدد (المساحة غير مذكورة)'
+          };
+        }
+        return { total: 0, perSqm: 0, totalText: 'السعر غير محدد', unitsText: '' };
+      }
+
+      const totalText = `$${Math.round(total).toLocaleString()}${prop.type === 'rent' ? '/ش' : ''}`;
+      if (area <= 0) return { total, perSqm: 0, totalText, unitsText: '' };
+
+      const perSqm = Math.round(total / area);
+      const perDunum = Math.round(perSqm * 1000);
+      const perQasaba = Math.round(perSqm * 25);
+      const unitsText = prop.category === 'land'
+        ? `$${perSqm.toLocaleString()}/م² • $${perDunum.toLocaleString()}/دونم • $${perQasaba.toLocaleString()}/قصبة`
+        : `$${perSqm.toLocaleString()} / م²`;
+      return { total, perSqm, totalText, unitsText };
+    }
+
+    function updatePricePreview() {
+      const box = document.getElementById('price-calc-preview');
+      const val = Number(document.getElementById('prop-price').value) || 0;
+      const area = Number(document.getElementById('prop-area').value) || 0;
+      const unit = document.getElementById('prop-price-unit').value;
+      const cat = document.getElementById('prop-category').value;
+      const type = document.getElementById('prop-type').value;
+      if (val <= 0) { box.style.display = 'none'; return; }
+      const res = formatPricingBreakdown({ price: unit === 'total' ? val : 0, unit_price: unit !== 'total' ? val : 0, price_unit: unit, area, category: cat, type });
+      box.style.display = 'block';
+      box.innerHTML = `المعاينة: <b>${res.totalText}</b>${res.unitsText ? `<br/>${res.unitsText}` : ''}`;
+    }
+
+    let properties = [];
+    let isSubscribed = false;
+    try { isSubscribed = localStorage.getItem(SUB_KEY) === 'true'; } catch {}
+    let showArchived = false;
+    let selectedPlan = 'monthly';
+
+    const initialCenter = [GOVERNORATES.damascus.lat, GOVERNORATES.damascus.lng];
+    let map = null;
+    let markersCluster = null;
+
+    if (typeof L !== 'undefined') {
+      map = L.map('map').setView(initialCenter, 12);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }).addTo(map);
+      markersCluster = L.markerClusterGroup ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50 }) : L.layerGroup();
+      map.addLayer(markersCluster);
+      map.on('click', (e) => {
+        if (isAddingMode && draftMarker) {
+          draftMarker.setLatLng(e.latlng);
+          updateCoordsDisplay(e.latlng.lat, e.latlng.lng);
+        }
+      });
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            const isInsideSyria = latitude >= 32.3 && latitude <= 37.3 && longitude >= 35.6 && longitude <= 42.4;
+            if (isInsideSyria) map.setView([latitude, longitude], 13, { animate: true });
+            else map.setView(initialCenter, 12);
+          },
+          () => map.setView(initialCenter, 12),
+          { timeout: 6000 }
+        );
+      }
+    }
+
+    async function loadFromSupabase() {
+      try {
+        const { data: setting } = await db.from('app_settings').select('value').eq('key', 'is_paid_mode').single();
+        if (setting && typeof setting.value === 'boolean') IS_PAID_MODE = setting.value;
+
+        const { data, error } = await db
+          .from('properties')
+          .select('*')
+          .in('status', ['active', 'archived'])
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        properties = data || [];
+        renderProperties();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('property-list').innerHTML = `<div class="empty-state">تعذر الاتصال بقاعدة البيانات: ${err.message}</div>`;
+      }
+    }
+
+    function hideStartHint() {
+      document.getElementById('filter-start-hint').classList.add('hidden');
+      document.getElementById('filter-governorate').classList.remove('pulse-border');
+    }
+
+    function onGovernorateFilterChange() {
+      hideStartHint();
+      const govKey = document.getElementById('filter-governorate').value;
+      if (map && govKey !== 'all' && GOVERNORATES[govKey]) {
+        const g = GOVERNORATES[govKey];
+        map.setView([g.lat, g.lng], g.zoom, { animate: true });
+      }
+      renderProperties();
+    }
+
+    function syncSmartFilters() {
+      const cat = document.getElementById('filter-category').value;
+      const type = document.getElementById('filter-type').value;
+      const condEl = document.getElementById('filter-condition');
+      const furnEl = document.getElementById('filter-furnished');
+      if (cat === 'land') {
+        condEl.style.display = 'none'; condEl.value = 'all';
+        furnEl.style.display = 'none'; furnEl.value = 'all';
+        return;
+      }
+      condEl.style.display = 'inline-block';
+      const canHaveFurniture = (type !== 'sale') && (condEl.value !== 'shell') && (condEl.value !== 'half');
+      furnEl.style.display = canHaveFurniture ? 'inline-block' : 'none';
+      if (!canHaveFurniture) furnEl.value = 'all';
+    }
+
+    function updateSubCategoryFilterDropdown() {
+      const cat = document.getElementById('filter-category').value;
+      const dd = document.getElementById('filter-subcategory');
+      dd.innerHTML = '<option value="all">التصنيف الفرعي: الكل</option>';
+      const list = cat === 'all' ? [...SUB_CATEGORIES.property, ...SUB_CATEGORIES.land] : (SUB_CATEGORIES[cat] || []);
+      list.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.key; opt.textContent = item.label; dd.appendChild(opt);
+      });
+    }
+
+    function onCategoryFilterChange() {
+      hideStartHint();
+      updateSubCategoryFilterDropdown();
+      syncSmartFilters();
+      renderProperties();
+    }
+
+    function updateFormFields() {
+      const cat = document.getElementById('prop-category').value;
+      const type = document.getElementById('prop-type').value;
+      const cond = document.getElementById('prop-condition').value;
+      const subSelect = document.getElementById('prop-subcategory');
+      subSelect.innerHTML = '<option value="">غير محدد</option>';
+      (SUB_CATEGORIES[cat] || []).forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.key; opt.textContent = item.label; subSelect.appendChild(opt);
+      });
+      document.getElementById('property-specific-fields').style.display = cat === 'property' ? 'block' : 'none';
+      const showFurnishedInForm = (cat === 'property' && type === 'rent' && cond !== 'shell' && cond !== 'half');
+      document.getElementById('furnished-group').style.display = showFurnishedInForm ? 'block' : 'none';
+    }
+
+    function getRemainingDays(createdAt) {
+      const ts = createdAt ? new Date(createdAt).getTime() : Date.now();
+      return Math.ceil(Math.max(0, EXPIRY_MS - (Date.now() - ts)) / 86400000);
+    }
+
+    function updateSubscriptionUI() {
+      const btn = document.getElementById('sub-status-btn');
+      const freeBadge = document.getElementById('free-badge');
+      const activateBtn = document.getElementById('activate-sub-btn');
+      const cancelBtn = document.getElementById('cancel-sub-btn');
+
+      if (!IS_PAID_MODE) {
+        btn.style.display = 'none';
+        freeBadge.style.display = 'inline-block';
+        return;
+      }
+
+      btn.style.display = 'inline-block';
+      freeBadge.style.display = 'none';
+      btn.classList.toggle('subscribed', isSubscribed);
+      btn.textContent = isSubscribed ? '✅ مشترك (الأرقام ظاهرة)' : '🔒 اشترك ($3/شهر)';
+      activateBtn.style.display = isSubscribed ? 'none' : 'block';
+      cancelBtn.style.display = isSubscribed ? 'block' : 'none';
+    }
+
+    function formatShortPrice(pricing, type, category) {
+      const icon = category === 'land' ? '🌳 ' : '';
+      if (pricing.total <= 0) return `${icon}السعر بالداخل`;
+      const formatted = pricing.total >= 1000 ? (pricing.total / 1000).toFixed(pricing.total % 1000 === 0 ? 0 : 1) + 'K' : pricing.total;
+      return type === 'rent' ? `${icon}$${formatted}/ش` : `${icon}$${formatted}`;
+    }
+
+    function renderProperties() {
+      updateSubscriptionUI();
+      if (markersCluster) markersCluster.clearLayers();
+
+      const fGov = document.getElementById('filter-governorate').value;
+      const fAdv = document.getElementById('filter-advertiser').value;
+      const fCat = document.getElementById('filter-category').value;
+      const fType = document.getElementById('filter-type').value;
+      const fSub = document.getElementById('filter-subcategory').value;
+      const fOwn = document.getElementById('filter-ownership').value;
+      const fPar = document.getElementById('filter-parceled').value;
+      const fLeg = document.getElementById('filter-legal').value;
+      const fCond = document.getElementById('filter-condition').value;
+      const fFurn = document.getElementById('filter-furnished').value;
+
+      const filtered = properties.filter(p => {
+        if (fGov !== 'all' && p.governorate !== fGov) return false;
+        if (fAdv !== 'all' && p.advertiser_type !== fAdv) return false;
+        if (fCat !== 'all' && p.category !== fCat) return false;
+        if (fType !== 'all' && p.type !== fType) return false;
+        if (!showArchived && p.status !== 'active') return false;
+        if (fSub !== 'all' && p.sub_category !== fSub) return false;
+        if (fOwn !== 'all' && p.ownership !== fOwn) return false;
+        if (fPar !== 'all' && p.parceled !== fPar) return false;
+        if (fLeg !== 'all' && p.legal !== fLeg) return false;
+        if (fCond !== 'all' && p.condition !== fCond) return false;
+        if (fFurn !== 'all' && p.furnished !== fFurn) return false;
+        return true;
+      });
+
+      document.getElementById('prop-count').textContent = `${filtered.length} إعلان`;
+      const listEl = document.getElementById('property-list');
+      listEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">لا توجد إعلانات منشورة تطابق الفلاتر حالياً.<br/><small>يمكنك إضافة إعلان جديد من الأعلى والموافقة عليه من لوحة الأدمن.</small></div>`;
+        document.getElementById('avg-meter-value').textContent = '—';
+        return;
+      }
+
+      const validForAvg = filtered.map(p => formatPricingBreakdown(p)).filter(r => r.perSqm > 0);
+      document.getElementById('avg-meter-value').textContent = validForAvg.length > 0
+        ? `$${Math.round(validForAvg.reduce((a, r) => a + r.perSqm, 0) / validForAvg.length).toLocaleString()} / م²`
+        : '—';
+
+      filtered.forEach(prop => {
+        const isArchived = prop.status === 'archived';
+        const govLabel = (prop.governorate && GOVERNORATES[prop.governorate]) ? GOVERNORATES[prop.governorate].label : '';
+        const advLabel = prop.advertiser_type ? (LABELS.advertiser[prop.advertiser_type] || '') : '';
+        const typeLabel = prop.type === 'sale' ? 'للبيع' : (prop.type === 'rent' ? 'للإيجار' : '');
+        const catLabel = prop.category === 'land' ? 'أرض' : (prop.category === 'property' ? 'عقار' : '');
+        const subLabel = getSubCategoryLabel(prop.category, prop.sub_category);
+        const ownLabel = prop.ownership ? (LABELS.ownership[prop.ownership] || prop.ownership) : '';
+        const parLabel = prop.parceled ? (LABELS.parceled[prop.parceled] || prop.parceled) : '';
+        const legLabel = prop.legal ? (LABELS.legal[prop.legal] || prop.legal) : '';
+        const condLabel = prop.condition ? LABELS.condition[prop.condition] : '';
+        const furnLabel = (prop.furnished && prop.condition !== 'shell' && prop.condition !== 'half') ? LABELS.furnished[prop.furnished] : '';
+
+        const pricing = formatPricingBreakdown(prop);
+        const imgs = Array.isArray(prop.images) ? prop.images : [];
+        const imgCount = imgs.length;
+        const daysLeft = getRemainingDays(prop.created_at);
+
+        const isRisky = (prop.legal && prop.legal !== 'clean') || prop.ownership === 'notary' || prop.ownership === 'customary';
+        const warningHtml = isRisky ? `<div class="warning-banner">⚠️ تنبيه قانوني: يُنصح بالتحقق عبر بيان قيد عقاري حديث قبل دفع أي عربون.</div>` : '';
+
+        const legalParts = [];
+        if (ownLabel) legalParts.push(`<b>الملكية:</b> ${ownLabel}`);
+        if (parLabel) legalParts.push(`<b>الإفراز:</b> ${parLabel}`);
+        if (legLabel) legalParts.push(`<b>القانوني:</b> ${legLabel}`);
+        if (condLabel) legalParts.push(`<b>الإكساء:</b> ${condLabel}`);
+        if (furnLabel) legalParts.push(`<b>الأثاث:</b> ${furnLabel}`);
+        const legalBoxHtml = legalParts.length > 0 ? `<div class="legal-summary-box">${legalParts.join(' • ')}</div>` : '';
+
+        let phoneHtml = '', unlockBtnPopup = '', unlockBtnCard = '';
+        const canSeePhone = !IS_PAID_MODE || isSubscribed;
+        if (isArchived) phoneHtml = `📜 <b>مؤرشف:</b> للاطلاع على السعر فقط`;
+        else if (!prop.phone) phoneHtml = `📞 غير مذكور`;
+        else if (canSeePhone) phoneHtml = `📞 <span dir="ltr"><b>${prop.phone}</b></span>`;
+        else {
+          phoneHtml = `<span class="locked-contact-msg">🔒 الرقم مقفل (اشترك)</span>`;
+          unlockBtnPopup = `<button class="popup-btn-unlock" onclick="openSubscriptionModal()">🔓 اشتراك ($3/شهر أو $15/6 أشهر)</button>`;
+          unlockBtnCard = `<button class="unlock-btn" onclick="event.stopPropagation(); openSubscriptionModal()">🔓 إظهار الرقم</button>`;
+        }
+
+        const badgesHtml = `
+          ${govLabel ? `<span class="badge gov">📍 ${govLabel}</span>` : ''}
+          ${advLabel ? `<span class="badge ${prop.advertiser_type === 'owner' ? 'adv-owner' : 'adv-broker'}">${advLabel}</span>` : ''}
+          ${catLabel ? `<span class="badge cat-${prop.category}">${catLabel}</span>` : ''}
+          ${subLabel ? `<span class="badge subcat">${subLabel}</span>` : ''}
+          ${typeLabel ? `<span class="badge ${prop.type}">${typeLabel}</span>` : ''}
+          ${ownLabel ? `<span class="badge ${prop.ownership === 'green_tabo' ? 'tabu-green' : 'tabu-other'}">${ownLabel}</span>` : ''}
+          ${legLabel ? `<span class="badge ${prop.legal === 'clean' ? 'legal-ok' : 'legal-warn'}">${legLabel}</span>` : ''}
+          ${isArchived ? `<span class="badge archived-tag">مؤرشف</span>` : `<span class="badge expiry">⏳ ${daysLeft} يوم</span>`}
+        `;
+
+        const descHtml = prop.description ? `<div class="property-desc">${prop.description}</div>` : '';
+        const areaText = Number(prop.area) > 0 ? `📐 ${prop.area} م²` : '📐 المساحة غير محددة';
+        const photosBtnPopup = (!isArchived && imgCount > 0) ? `<button class="popup-btn-photos" onclick="openGallery(${prop.id})">📷 عرض الصور (${imgCount})</button>` : '';
+        const thumbHtml = (!isArchived && imgCount > 0)
+          ? `<img src="${imgs[0]}" alt="${prop.title}" loading="lazy" /><span class="thumb-count-badge">📷 ${imgCount}</span>`
+          : `<div class="card-thumb-placeholder">${prop.category === 'land' ? '🌳' : '🏠'}</div>`;
+
+        let marker = null;
+        const hasCoords = prop.lat != null && prop.lng != null && !isNaN(Number(prop.lat)) && !isNaN(Number(prop.lng));
+        if (map && markersCluster && hasCoords) {
+          const markerClass = isArchived ? 'archived' : (prop.category === 'land' ? 'land' : (prop.type || 'sale'));
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="price-marker ${markerClass}">${formatShortPrice(pricing, prop.type, prop.category)}</div>`,
+            iconSize: [0, 0]
+          });
+          marker = L.marker([Number(prop.lat), Number(prop.lng)], { icon });
+          marker.bindPopup(`
+            <div class="badges-row">${badgesHtml}</div>
+            <div class="popup-title">${prop.title}</div>
+            <div class="popup-price">${pricing.totalText}</div>
+            ${pricing.unitsText ? `<div class="price-per-sqm">${pricing.unitsText}</div>` : ''}
+            ${legalBoxHtml}
+            ${warningHtml}
+            ${descHtml}
+            <div class="popup-details">${areaText}<br/>${phoneHtml}</div>
+            <div class="popup-actions">
+              ${unlockBtnPopup}
+              ${photosBtnPopup}
+              <a class="popup-link" href="https://www.google.com/maps?q=${prop.lat},${prop.lng}" target="_blank">🧭 فتح الموقع في خرائط جوجل</a>
+            </div>
+          `);
+          markersCluster.addLayer(marker);
+        }
+
+        const card = document.createElement('div');
+        card.className = `property-card ${isArchived ? 'archived' : ''}`;
+        card.innerHTML = `
+          <div class="card-thumb-wrap" ${(!isArchived && imgCount > 0) ? `onclick="event.stopPropagation(); openGallery(${prop.id})"` : ''}>${thumbHtml}</div>
+          <div class="card-content">
+            <div class="badges-row">${badgesHtml}</div>
+            <div class="card-title-row">
+              <h3>${prop.title}</h3>
+              <div class="card-price-block">
+                <span class="property-price">${pricing.totalText}</span>
+                ${pricing.unitsText ? `<span class="price-per-sqm">${pricing.unitsText}</span>` : ''}
+              </div>
+            </div>
+            ${legalBoxHtml}
+            ${warningHtml}
+            ${descHtml}
+            <div class="card-bottom-row">
+              <div class="property-meta"><span>${areaText}</span><span>${phoneHtml}</span></div>
+              <div class="card-actions">
+                ${unlockBtnCard}
+                ${(!isArchived && imgCount > 0) ? `<button class="photos-btn" onclick="event.stopPropagation(); openGallery(${prop.id})">📷 الصور (${imgCount})</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+        card.onclick = () => {
+          if (map && marker) {
+            map.setView([Number(prop.lat), Number(prop.lng)], 15, { animate: true });
+            marker.openPopup();
+          }
+        };
+        listEl.appendChild(card);
+      });
+    }
+
+    function resetAllFilters() {
+      ['filter-governorate','filter-advertiser','filter-category','filter-type','filter-subcategory','filter-ownership','filter-parceled','filter-legal','filter-condition','filter-furnished'].forEach(id => document.getElementById(id).value = 'all');
+      document.getElementById('filter-start-hint').classList.remove('hidden');
+      document.getElementById('filter-governorate').classList.add('pulse-border');
+      if (map) map.setView(initialCenter, 12, { animate: true });
+      updateSubCategoryFilterDropdown(); syncSmartFilters(); renderProperties();
+    }
+
+    function toggleArchive() {
+      showArchived = !showArchived;
+      const btn = document.getElementById('archive-toggle-btn');
+      btn.classList.toggle('active', showArchived);
+      btn.textContent = showArchived ? '📜 إخفاء الأرشيف' : '📜 الأسعار السابقة';
+      renderProperties();
+    }
+
+    function openSubscriptionModal() { document.getElementById('subscription-modal').classList.add('open'); }
+    function selectPlan(el, plan) { selectedPlan = plan; document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected')); el.classList.add('selected'); }
+    function activateSubscription() { isSubscribed = true; localStorage.setItem(SUB_KEY, 'true'); closeModal('subscription-modal'); renderProperties(); }
+    function cancelSubscription() { isSubscribed = false; localStorage.setItem(SUB_KEY, 'false'); closeModal('subscription-modal'); renderProperties(); }
+
+    let activeGalleryImages = [], currentSlideIndex = 0;
+    function openGallery(propId) {
+      const prop = properties.find(p => p.id === propId);
+      if (!prop || !Array.isArray(prop.images) || prop.images.length === 0) return;
+      activeGalleryImages = prop.images; currentSlideIndex = 0;
+      document.getElementById('gallery-title').textContent = prop.title;
+      updateGalleryView();
+      document.getElementById('gallery-modal').classList.add('open');
+    }
+    function updateGalleryView() {
+      document.getElementById('gallery-img').src = activeGalleryImages[currentSlideIndex];
+      document.getElementById('gallery-counter').textContent = `${currentSlideIndex + 1} / ${activeGalleryImages.length}`;
+      const showArrows = activeGalleryImages.length > 1;
+      document.getElementById('gallery-prev').style.display = showArrows ? 'flex' : 'none';
+      document.getElementById('gallery-next').style.display = showArrows ? 'flex' : 'none';
+    }
+    function changeSlide(dir) {
+      currentSlideIndex = (currentSlideIndex + dir + activeGalleryImages.length) % activeGalleryImages.length;
+      updateGalleryView();
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeModalOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+
+    let isAddingMode = false, draftMarker = null, selectedLat = initialCenter[0], selectedLng = initialCenter[1];
+    function updateCoordsDisplay(lat, lng) {
+      selectedLat = Number(lat.toFixed(6)); selectedLng = Number(lng.toFixed(6));
+      document.getElementById('coords-display').textContent = `Lat: ${selectedLat} | Lng: ${selectedLng}`;
+    }
+
+    function toggleAddForm() {
+      const panel = document.getElementById('add-form-panel');
+      isAddingMode = !panel.classList.contains('open');
+      panel.classList.toggle('open', isAddingMode);
+      if (isAddingMode) {
+        updateFormFields(); updatePricePreview();
+        if (map) {
+          const c = map.getCenter(); updateCoordsDisplay(c.lat, c.lng);
+          draftMarker = L.marker([c.lat, c.lng], { draggable: true }).addTo(map);
+          draftMarker.on('dragend', e => { const pos = e.target.getLatLng(); updateCoordsDisplay(pos.lat, pos.lng); });
+        }
+      } else if (draftMarker && map) {
+        map.removeLayer(draftMarker); draftMarker = null;
+      }
+    }
+
+    async function addProperty(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submit-ad-btn');
+      btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+
+      const cat = document.getElementById('prop-category').value;
+      const type = document.getElementById('prop-type').value;
+      const cond = document.getElementById('prop-condition').value;
+      const priceUnit = document.getElementById('prop-price-unit').value;
+      const rawPrice = Number(document.getElementById('prop-price').value) || 0;
+      const area = Number(document.getElementById('prop-area').value) || null;
+
+      const payload = {
+        title: document.getElementById('prop-title').value.trim(),
+        governorate: document.getElementById('prop-governorate').value || null,
+        advertiser_type: document.getElementById('prop-advertiser').value || null,
+        category: cat || null,
+        sub_category: document.getElementById('prop-subcategory').value || null,
+        type: type || null,
+        price: priceUnit === 'total' ? rawPrice : 0,
+        price_unit: priceUnit,
+        unit_price: priceUnit !== 'total' ? rawPrice : 0,
+        area: area,
+        ownership: document.getElementById('prop-ownership').value || null,
+        parceled: document.getElementById('prop-parceled').value || null,
+        legal: document.getElementById('prop-legal').value || null,
+        condition: cat === 'property' ? (cond || null) : null,
+        furnished: (cat === 'property' && type === 'rent' && cond !== 'shell' && cond !== 'half') ? (document.getElementById('prop-furnished').value || null) : null,
+        phone: document.getElementById('prop-phone').value.trim() || null,
+        description: document.getElementById('prop-description').value.trim() || null,
+        lat: selectedLat,
+        lng: selectedLng,
+        status: 'pending',
+        source: 'web_form'
+      };
+
+      const { error } = await db.from('properties').insert([payload]);
+      btn.disabled = false; btn.textContent = 'إرسال الإعلان للمراجعة';
+
+      if (error) {
+        alert('حدث خطأ أثناء الإرسال: ' + error.message);
+        return;
+      }
+
+      alert('✅ تم استلام إعلانك بنجاح! سيظهر على الخريطة فور مراجعته والموافقة عليه من الإدارة.');
+      document.getElementById('property-form').reset();
+      document.getElementById('price-calc-preview').style.display = 'none';
+      toggleAddForm();
+    }
+
+    updateSubCategoryFilterDropdown();
+    syncSmartFilters();
+    updateFormFields();
+    loadFromSupabase();
+  </script>
+</body>
+</html>

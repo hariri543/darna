@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>darna - دارنا | لوحة تحكم الأدمن</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
+    body { background: #f0f9ff; color: #0f172a; min-height: 100vh; }
+
+    /* شاشة تسجيل الدخول */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%);
+    }
+    .login-card {
+      background: #fff;
+      width: 100%;
+      max-width: 400px;
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+    }
+    .login-card h2 { text-align: center; color: #0284c7; margin-bottom: 6px; font-weight: 800; }
+    .login-card p { text-align: center; color: #64748b; font-size: 0.85rem; margin-bottom: 18px; }
+    .login-card .form-group { margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .login-card input { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.9rem; }
+    .login-btn { width: 100%; background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%); color: #fff; border: none; padding: 11px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 0.95rem; }
+    .login-error { color: #b91c1c; background: #fee2e2; padding: 8px; border-radius: 8px; font-size: 0.8rem; margin-bottom: 10px; display: none; text-align: center; }
+
+    header {
+      background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+    }
+    header h1 { font-size: 1.2rem; font-weight: 800; }
+    .header-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .role-pill { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); padding: 4px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; }
+    .btn {
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-light { background: #fff; color: #0284c7; text-decoration: none; display: inline-flex; align-items: center; }
+    .btn-import { background: #fbbf24; color: #451a03; }
+    .btn-logout { background: #ef4444; color: #fff; }
+    .btn-approve { background: #10b981; color: #fff; }
+    .btn-edit { background: #0ea5e9; color: #fff; }
+    .btn-archive { background: #64748b; color: #fff; }
+    .btn-pending { background: #f59e0b; color: #fff; }
+    .btn-delete { background: #ef4444; color: #fff; }
+    .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-card { background: #fff; border: 1px solid #e0f2fe; border-radius: 14px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
+    .stat-label { font-size: 0.8rem; color: #64748b; font-weight: 700; }
+    .stat-val { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 4px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { background: #fff; color: #334155; border: 1px solid #cbd5e1; padding: 9px 18px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+
+    .table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow-x: auto; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
+    th { background: #f8fafc; color: #475569; font-weight: 800; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; }
+    .badge-pending { background: #fef3c7; color: #b45309; }
+    .badge-active { background: #dcfce7; color: #15803d; }
+    .badge-archived { background: #e2e8f0; color: #475569; }
+    .badge-owner { background: #d1fae5; color: #065f46; }
+    .badge-broker { background: #ede9fe; color: #5b21b6; }
+    .badge-miss { background: #fee2e2; color: #b91c1c; margin-top: 3px; }
+    .actions-cell { display: flex; gap: 5px; flex-wrap: wrap; }
+    .empty { padding: 40px; text-align: center; color: #64748b; font-weight: 700; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.2); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+    .form-group input, .form-group select, .form-group textarea { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.84rem; background: #f8fafc; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة تسجيل الدخول -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-card">
+      <h2>🔐 دخول الإدارة | دارنا</h2>
+      <p>سجّل دخولك بحساب المالك (Owner) أو الأدمن</p>
+      <div class="login-error" id="login-error"></div>
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="login-email" required placeholder="hariri543@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور</label>
+          <input type="password" id="login-password" required />
+        </div>
+        <button type="submit" class="login-btn" id="login-btn">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- لوحة التحكم الرئيسية -->
+  <div id="admin-app" style="display:none;">
+    <header>
+      <h1>🛠️ لوحة تحكم الأدمن | darna - دارنا</h1>
+      <div class="header-btns">
+        <span class="role-pill" id="user-role-pill"></span>
+        <button class="btn btn-import" onclick="openModal('import-modal')">📥 استيراد دفعة إعلانات (JSON)</button>
+        <a class="btn btn-light" href="index.html">🌐 الموقع العام</a>
+        <button class="btn btn-logout" onclick="handleLogout()">خروج</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">⏳ بانتظار المراجعة</div><div class="stat-val" id="stat-pending">0</div></div>
+        <div class="stat-card"><div class="stat-label">✅ منشور على الخريطة</div><div class="stat-val" id="stat-active">0</div></div>
+        <div class="stat-card"><div class="stat-label">📜 مؤرشف</div><div class="stat-val" id="stat-archived">0</div></div>
+        <div class="stat-card"><div class="stat-label">⚠️ ينقصها سعر أو موقع</div><div class="stat-val" id="stat-incomplete">0</div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="pending" onclick="setTab('pending')">بانتظار المراجعة</button>
+        <button class="tab-btn" data-tab="active" onclick="setTab('active')">المنشورة</button>
+        <button class="tab-btn" data-tab="archived" onclick="setTab('archived')">المؤرشفة</button>
+        <button class="tab-btn" data-tab="all" onclick="setTab('all')">الكل</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الإعلان</th>
+              <th>المحافظة / المُعلِن</th>
+              <th>السعر والمساحة</th>
+              <th>المصدر / الحالة</th>
+              <th>التحكم</th>
+            </tr>
+          </thead>
+          <tbody id="admin-tbody"></tbody>
+        </table>
+        <div class="empty" id="empty-msg" style="display:none;">لا توجد إعلانات في هذا القسم حالياً.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل ومراجعة الإعلان -->
+  <div class="modal-overlay" id="edit-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>تعديل ومراجعة الإعلان</h3>
+        <button class="close-btn" onclick="closeModal('edit-modal')">×</button>
+      </div>
+      <form onsubmit="saveEdit(event)">
+        <input type="hidden" id="edit-id" />
+        <div class="form-grid">
+          <div class="form-group full"><label>عنوان الإعلان</label><input type="text" id="edit-title" required /></div>
+          <div class="form-group">
+            <label>المحافظة</label>
+            <select id="edit-gov">
+              <option value="">غير محدد</option>
+              <option value="damascus">دمشق</option><option value="rif_dimashq">ريف دمشق</option><option value="aleppo">حلب</option>
+              <option value="homs">حمص</option><option value="hama">حماة</option><option value="latakia">اللاذقية</option>
+              <option value="tartus">طرطوس</option><option value="idlib">إدلب</option><option value="daraa">درعا</option>
+              <option value="suwayda">السويداء</option><option value="quneitra">القنيطرة</option><option value="raqqa">الرقة</option>
+              <option value="deir_ez_zor">دير الزور</option><option value="hasakah">الحسكة</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>صفة المُعلِن</label>
+            <select id="edit-advertiser">
+              <option value="">غير مذكور</option>
+              <option value="owner">👤 من المالك مباشرة</option>
+              <option value="broker">🏢 وسيط عقاري</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الحالة</label>
+            <select id="edit-status">
+              <option value="pending">بانتظار المراجعة</option>
+              <option value="active">منشور</option>
+              <option value="archived">مؤرشف</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>التصنيف</label>
+            <select id="edit-cat"><option value="property">عقار مبني</option><option value="land">أرض</option></select>
+          </div>
+          <div class="form-group">
+            <label>نوع العرض</label>
+            <select id="edit-type"><option value="sale">للبيع</option><option value="rent">للإيجار</option></select>
+          </div>
+          <div class="form-group">
+            <label>طريقة التسعير</label>
+            <select id="edit-price-unit">
+              <option value="total">السعر الكلي</option>
+              <option value="sqm">للمتر المربع (م²)</option>
+              <option value="dunum">للدونم (1000 م²)</option>
+              <option value="qasaba">للقصبة (25 م²)</option>
+            </select>
+          </div>
+          <div class="form-group"><label>قيمة السعر ($)</label><input type="number" id="edit-price-val" /></div>
+          <div class="form-group"><label>المساحة (م²)</label><input type="number" id="edit-area" /></div>
+          <div class="form-group"><label>رقم التواصل</label><input type="text" id="edit-phone" /></div>
+          <div class="form-group"><label>خط العرض (Lat)</label><input type="number" step="any" id="edit-lat" /></div>
+          <div class="form-group"><label>خط الطول (Lng)</label><input type="number" step="any" id="edit-lng" /></div>
+          <div class="form-group full"><label>الوصف</label><textarea id="edit-desc" rows="2"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-archive" onclick="closeModal('edit-modal')">إلغاء</button>
+          <button type="submit" class="btn btn-approve">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة استيراد دفعة إعلانات JSON -->
+  <div class="modal-overlay" id="import-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>استيراد إعلانات مسحوبة (JSON) إلى Supabase</h3>
+        <button class="close-btn" onclick="closeModal('import-modal')">×</button>
+      </div>
+      <p style="font-size:0.8rem; color:#475569; margin-bottom:8px;">
+        الصق مصفوفة JSON هنا؛ ستدخل جميع الإعلانات مباشرة إلى قاعدة البيانات بحالة <b>pending</b>.
+      </p>
+      <textarea id="import-json" rows="8" style="width:100%; direction:ltr; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.78rem;" placeholder='[
+  {
+    "title": "أرض زراعية في ريف دمشق",
+    "governorate": "rif_dimashq",
+    "advertiser_type": "owner",
+    "category": "land",
+    "type": "sale",
+    "price_unit": "dunum",
+    "unit_price": 22000,
+    "area": 2000,
+    "phone": "+963 9XX XXX XXX",
+    "source": "telegram"
+  }
+]'></textarea>
+      <div class="modal-footer">
+        <button class="btn btn-archive" onclick="closeModal('import-modal')">إغلاق</button>
+        <button class="btn btn-approve" onclick="importBatch()">استيراد إلى المراجعة</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://vauhwcjbfnuclqrtkrub.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_is4jlZixOiqe93GQlYSwdA_FA_jT2oB';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const GOV_LABELS = {
+      damascus: 'دمشق', rif_dimashq: 'ريف دمشق', aleppo: 'حلب', homs: 'حمص',
+      hama: 'حماة', latakia: 'اللاذقية', tartus: 'طرطوس', idlib: 'إدلب',
+      daraa: 'درعا', suwayda: 'السويداء', quneitra: 'القنيطرة', raqqa: 'الرقة',
+      deir_ez_zor: 'دير الزور', hasakah: 'الحسكة'
+    };
+
+    let currentTab = 'pending';
+    let properties = [];
+    let currentUser = null;
+
+    async function checkSession() {
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) return showLogin();
+      const { data: profile } = await db.from('profiles').select('*').eq('id', session.user.id).single();
+      if (!profile || profile.is_suspended || !['owner', 'admin'].includes(profile.role)) {
+        await db.auth.signOut();
+        return showLogin('ليس لديك صلاحية أدمن نشطة.');
+      }
+      currentUser = profile;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('admin-app').style.display = 'block';
+      document.getElementById('user-role-pill').textContent = `${profile.full_name || profile.email} (${profile.role})`;
+      loadData();
+    }
+
+    function showLogin(msg = '') {
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('admin-app').style.display = 'none';
+      const errEl = document.getElementById('login-error');
+      errEl.textContent = msg;
+      errEl.style.display = msg ? 'block' : 'none';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true; btn.textContent = 'جاري التحقق...';
+      const { error } = await db.auth.signInWithPassword({
+        email: document.getElementById('login-email').value.trim(),
+        password: document.getElementById('login-password').value
+      });
+      btn.disabled = false; btn.textContent = 'دخول';
+      if (error) return showLogin('خطأ في البريد الإلكتروني أو كلمة المرور.');
+      checkSession();
+    }
+
+    async function handleLogout() {
+      await db.auth.signOut();
+      showLogin();
+    }
+
+    async function loadData() {
+      const { data, error } = await db.from('properties').select('*').order('created_at', { ascending: false });
+      if (error) return alert('خطأ في جلب البيانات: ' + error.message);
+      properties = data || [];
+      render();
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      render();
+    }
+
+    function getPriceDisplay(p) {
+      const unit = p.price_unit || 'total';
+      const val = unit === 'total' ? (Number(p.price) || 0) : (Number(p.unit_price) || 0);
+      if (val <= 0) return 'غير محدد';
+      const labels = { total: 'كامل', sqm: 'م²', dunum: 'دونم', qasaba: 'قصبة' };
+      return `$${val.toLocaleString()} (${labels[unit] || ''})`;
+    }
+
+    function render() {
+      document.getElementById('stat-pending').textContent = properties.filter(p => p.status === 'pending').length;
+      document.getElementById('stat-active').textContent = properties.filter(p => p.status === 'active').length;
+      document.getElementById('stat-archived').textContent = properties.filter(p => p.status === 'archived').length;
+      document.getElementById('stat-incomplete').textContent = properties.filter(p => (!Number(p.price) && !Number(p.unit_price)) || p.lat == null || p.lng == null).length;
+
+      const filtered = currentTab === 'all' ? properties : properties.filter(p => p.status === currentTab);
+      const tbody = document.getElementById('admin-tbody');
+      const emptyMsg = document.getElementById('empty-msg');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) { emptyMsg.style.display = 'block'; return; }
+      emptyMsg.style.display = 'none';
+
+      filtered.forEach(p => {
+        const tr = document.createElement('tr');
+        const gov = GOV_LABELS[p.governorate] || 'غير محدد';
+        const advBadge = p.advertiser_type === 'owner'
+          ? '<span class="badge badge-owner">👤 مالك مباشر</span>'
+          : (p.advertiser_type === 'broker' ? '<span class="badge badge-broker">🏢 وسيط عقاري</span>' : '<small style="color:#94a3b8">غير مذكور</small>');
+        const missingPrice = !Number(p.price) && !Number(p.unit_price);
+        const missingCoords = p.lat == null || p.lng == null || isNaN(Number(p.lat));
+        const statusLabels = { pending: 'بانتظار المراجعة', active: 'منشور', archived: 'مؤرشف' };
+
+        tr.innerHTML = `
+          <td>
+            <b>${p.title}</b><br/>
+            <small style="color:#64748b">${p.phone || 'بلا رقم تواصل'}</small>
+            ${missingPrice ? '<div><span class="badge badge-miss">ينقصه السعر</span></div>' : ''}
+            ${missingCoords ? '<div><span class="badge badge-miss">ينقصه الموقع</span></div>' : ''}
+          </td>
+          <td>${gov} • <small style="color:#64748b">${p.category === 'land' ? 'أرض' : 'عقار'} / ${p.type === 'rent' ? 'للإيجار' : 'للبيع'}</small><div style="margin-top:4px;">${advBadge}</div></td>
+          <td>${getPriceDisplay(p)}<br/><small style="color:#64748b">${Number(p.area) > 0 ? p.area + ' م²' : 'المساحة غير محددة'}</small></td>
+          <td>
+            <span class="badge badge-${p.status}">${statusLabels[p.status] || p.status}</span>
+            ${p.source ? `<div style="font-size:0.72rem;color:#64748b;margin-top:3px;">المصدر: ${p.source}</div>` : ''}
+          </td>
+          <td>
+            <div class="actions-cell">
+              ${p.status !== 'active' ? `<button class="btn btn-approve" onclick="setStatus(${p.id}, 'active')">نشر</button>` : ''}
+              <button class="btn btn-edit" onclick="openEdit(${p.id})">تعديل</button>
+              ${p.status !== 'archived' ? `<button class="btn btn-archive" onclick="setStatus(${p.id}, 'archived')">أرشفة</button>` : ''}
+              ${p.status === 'active' ? `<button class="btn btn-pending" onclick="setStatus(${p.id}, 'pending')">إيقاف</button>` : ''}
+              <button class="btn btn-delete" onclick="deleteProp(${p.id})">حذف</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function setStatus(id, status) {
+      const { error } = await db.from('properties').update({ status, reviewed_by: currentUser.id }).eq('id', id);
+      if (error) return alert('خطأ: ' + error.message);
+      loadData();
+    }
+
+    async function deleteProp(id) {
+      if (!confirm('هل تريد حذف هذا الإعلان نهائياً من قاعدة البيانات؟')) return;
+      const { error } = await db.from('properties').delete().eq('id', id);
+      if (error) return alert('خطأ: ' + error.message);
+      loadData();
+    }
+
+    function openEdit(id) {
+      const p = properties.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('edit-id').value = p.id;
+      document.getElementById('edit-title').value = p.title || '';
+      document.getElementById('edit-gov').value = p.governorate || '';
+      document.getElementById('edit-advertiser').value = p.advertiser_type || '';
+      document.getElementById('edit-status').value = p.status || 'pending';
+      document.getElementById('edit-cat').value = p.category || 'property';
+      document.getElementById('edit-type').value = p.type || 'sale';
+      const unit = p.price_unit || 'total';
+      document.getElementById('edit-price-unit').value = unit;
+      document.getElementById('edit-price-val').value = unit === 'total' ? (p.price || '') : (p.unit_price || '');
+      document.getElementById('edit-area').value = p.area || '';
+      document.getElementById('edit-phone').value = p.phone || '';
+      document.getElementById('edit-lat').value = p.lat != null ? p.lat : '';
+      document.getElementById('edit-lng').value = p.lng != null ? p.lng : '';
+      document.getElementById('edit-desc').value = p.description || '';
+      openModal('edit-modal');
+    }
+
+    async function saveEdit(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById('edit-id').value);
+      const unit = document.getElementById('edit-price-unit').value;
+      const val = Number(document.getElementById('edit-price-val').value) || 0;
+      const latRaw = document.getElementById('edit-lat').value;
+      const lngRaw = document.getElementById('edit-lng').value;
+
+      const payload = {
+        title: document.getElementById('edit-title').value.trim(),
+        governorate: document.getElementById('edit-gov').value || null,
+        advertiser_type: document.getElementById('edit-advertiser').value || null,
+        status: document.getElementById('edit-status').value,
+        category: document.getElementById('edit-cat').value || null,
+        type: document.getElementById('edit-type').value || null,
+        price_unit: unit,
+        price: unit === 'total' ? val : 0,
+        unit_price: unit !== 'total' ? val : 0,
+        area: Number(document.getElementById('edit-area').value) || null,
+        phone: document.getElementById('edit-phone').value.trim() || null,
+        lat: latRaw !== '' ? Number(latRaw) : null,
+        lng: lngRaw !== '' ? Number(lngRaw) : null,
+        description: document.getElementById('edit-desc').value.trim() || null,
+        reviewed_by: currentUser.id
+      };
+
+      const { error } = await db.from('properties').update(payload).eq('id', id);
+      if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
+      closeModal('edit-modal');
+      loadData();
+    }
+
+    async function importBatch() {
+      const raw = document.getElementById('import-json').value.trim();
+      if (!raw) return;
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) throw new Error('يجب أن يكون JSON بصيغة مصفوفة []');
+        const rows = arr.map(item => ({
+          title: item.title || 'إعلان مستورد بدون عنوان',
+          governorate: item.governorate || null,
+          advertiser_type: item.advertiser_type || null,
+          category: item.category || 'property',
+          sub_category: item.sub_category || item.subCategory || null,
+          type: item.type || 'sale',
+          price: Number(item.price) || 0,
+          price_unit: item.price_unit || 'total',
+          unit_price: Number(item.unit_price) || 0,
+          area: Number(item.area) || null,
+          ownership: item.ownership || null,
+          parceled: item.parceled || null,
+          legal: item.legal || null,
+          condition: item.condition || null,
+          furnished: item.furnished || null,
+          phone: item.phone || null,
+          description: item.description || null,
+          lat: item.lat != null ? Number(item.lat) : null,
+          lng: item.lng != null ? Number(item.lng) : null,
+          source: item.source || 'import',
+          images: Array.isArray(item.images) ? item.images : [],
+          status: 'pending'
+        }));
+
+        const { error } = await db.from('properties').insert(rows);
+        if (error) throw error;
+
+        document.getElementById('import-json').value = '';
+        closeModal('import-modal');
+        setTab('pending');
+        loadData();
+        alert(`✅ تم استيراد ${rows.length} إعلان بنجاح إلى Supabase بحالة "بانتظار المراجعة".`);
+      } catch (err) {
+        alert('خطأ: ' + err.message);
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    checkSession();
+  </script>
+</body>
+</html>
