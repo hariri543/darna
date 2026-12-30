@@ -1,0 +1,17 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # يعمل تلقائياً كل 3 أيام الساعة 06:00 صباحاً بتوقيت UTC
+    - cron: '0 6 */3 * *'
+  workflow_dispatch: # يسمح لك بتشغيله يدوياً للتجربة
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          curl -f -s "https://vauhwcjbfnuclqrtkrub.supabase.co/rest/v1/app_settings?select=key&limit=1" \
+            -H "apikey: sb_publishable_is4jlZixOiqe93GQlYSwdA_FA_jT2oB" \
+            -H "Authorization: Bearer sb_publishable_is4jlZixOiqe93GQlYSwdA_FA_jT2oB"
