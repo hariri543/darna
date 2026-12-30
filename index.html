@@ -894,32 +894,41 @@
     let markersCluster = null;
 
     if (typeof L !== 'undefined') {
-      // طبقات الخريطة المجانية (بدون API Key)
-      const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      // 1) قمر صناعي مع أسماء الشوارع والمناطق (خيار افتراضي)
+      const satelliteHybridLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        attribution: '&copy; Google Maps',
+        maxZoom: 20
+      });
+
+      // 2) قمر صناعي فقط بدون أسماء (Esri)
+      const satelliteOnlyLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Tiles &copy; Esri',
         maxZoom: 19
       });
 
+      // 3) خريطة الشوارع العادية (OpenStreetMap)
       const streetsLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
       });
 
+      // 4) خريطة تضاريس (OpenTopoMap)
       const topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
         maxZoom: 17
       });
 
-      // تفعيل الأقمار الصناعية كخيار افتراضي
+      // تفعيل القمر الصناعي مع الأسماء كخيار افتراضي
       map = L.map('map', {
         center: initialCenter,
         zoom: 12,
-        layers: [satelliteLayer]
+        layers: [satelliteHybridLayer]
       });
 
       // زر تبديل الخريطة في الزاوية العلوية
       const baseMaps = {
-        '🛰️ قمر صناعي (Satellite)': satelliteLayer,
+        '🛰️ قمر صناعي + أسماء (افتراضي)': satelliteHybridLayer,
+        '🌍 قمر صناعي فقط (بدون أسماء)': satelliteOnlyLayer,
         '🗺️ خريطة الشوارع': streetsLayer,
         '⛰️ تضاريس': topoLayer
       };
