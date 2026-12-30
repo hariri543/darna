@@ -10,7 +10,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
     body { background: #f0f9ff; color: #0f172a; min-height: 100vh; }
 
-    /* شاشة تسجيل الدخول */
     .login-screen {
       min-height: 100vh;
       display: flex;
@@ -65,6 +64,8 @@
     .btn-archive { background: #64748b; color: #fff; }
     .btn-pending { background: #f59e0b; color: #fff; }
     .btn-delete { background: #ef4444; color: #fff; }
+    .btn-auto-off { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.6); }
+    .btn-auto-on { background: #10b981; color: #fff; border: 1px solid #fff; box-shadow: 0 0 10px rgba(16, 185, 129, 0.5); }
     .btn:hover { opacity: 0.92; transform: translateY(-1px); }
 
     .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
@@ -135,6 +136,10 @@
       <h1>🛠️ لوحة تحكم الأدمن | darna - دارنا</h1>
       <div class="header-btns">
         <span class="role-pill" id="user-role-pill"></span>
+        <!-- زر خاص بالمالك (Owner) فقط -->
+        <button class="btn btn-auto-off" id="auto-publish-btn" style="display:none;" onclick="toggleAutoPublish()">
+          🛡️ المراجعة مطلوبة
+        </button>
         <button class="btn btn-import" onclick="openModal('import-modal')">📥 استيراد دفعة إعلانات (JSON)</button>
         <a class="btn btn-light" href="index.html">🌐 الموقع العام</a>
         <button class="btn btn-logout" onclick="handleLogout()">خروج</button>
@@ -290,6 +295,7 @@
     let currentTab = 'pending';
     let properties = [];
     let currentUser = null;
+    let isAutoPublish = false;
 
     async function checkSession() {
       const { data: { session } } = await db.auth.getSession();
@@ -303,7 +309,54 @@
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('admin-app').style.display = 'block';
       document.getElementById('user-role-pill').textContent = `${profile.full_name || profile.email} (${profile.role})`;
+
+      // إظهار زر النشر الفوري للمالك (Owner) فقط
+      if (profile.role === 'owner') {
+        document.getElementById('auto-publish-btn').style.display = 'inline-block';
+        await loadAutoPublishSetting();
+      } else {
+        document.getElementById('auto-publish-btn').style.display = 'none';
+      }
+
       loadData();
+    }
+
+    async function loadAutoPublishSetting() {
+      const { data } = await db.from('app_settings').select('value').eq('key', 'auto_publish').single();
+      isAutoPublish = Boolean(data && data.value === true);
+      updateAutoPublishBtnUI();
+    }
+
+    function updateAutoPublishBtnUI() {
+      const btn = document.getElementById('auto-publish-btn');
+      if (isAutoPublish) {
+        btn.className = 'btn btn-auto-on';
+        btn.textContent = '🟢 النشر الفوري مفعّل (بدون مراجعة)';
+      } else {
+        btn.className = 'btn btn-auto-off';
+        btn.textContent = '🛡️ المراجعة مطلوبة (انقر لإلغائها)';
+      }
+    }
+
+    async function toggleAutoPublish() {
+      if (!currentUser || currentUser.role !== 'owner') return;
+      const newVal = !isAutoPublish;
+      const confirmMsg = newVal
+        ? 'هل تريد تفعيل النشر الفوري؟ سيظهر أي إعلان يضيفه الزوار على الخريطة مباشرة بدون مراجعة.'
+        : 'هل تريد إعادة تفعيل المراجعة؟ سيدخل أي إعلان جديد إلى قسم "بانتظار المراجعة" أولاً.';
+      if (!confirm(confirmMsg)) return;
+
+      const { error } = await db
+        .from('app_settings')
+        .upsert({ key: 'auto_publish', value: newVal }, { onConflict: 'key' });
+
+      if (error) {
+        alert('تعذر تحديث الإعداد: ' + error.message);
+        return;
+      }
+
+      isAutoPublish = newVal;
+      updateAutoPublishBtnUI();
     }
 
     function showLogin(msg = '') {
